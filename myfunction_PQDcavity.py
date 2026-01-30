@@ -426,5 +426,54 @@ def get_initial_vecDM(p1,p2,pd, dimension = 12):
         
 
 
+# -------------------------------------------------------
+# Time evolution of vectorized density matrix 
+#   (Spectral decomposition of matrix)
+# -------------------------------------------------------
+from scipy.linalg import eig, eigvals
+
+def spec_decomp(L, t, initial):
+    
+    # !!! Only works if the system has unique stationary state and dimension of L is not too big !!!
+    
+    # Input:
+    #  -- L:  effective Liouvillian 
+    #  -- t: time grid  for which transient is calculated
+    #  -- initial: initial density matrix (vectorized) at time t_0 = 0
+    # ________________
+    # Output:
+    # rho(t) according to spectral decomposition 
+    # rho_ss : stationary state 
+
+    # get eigenvalues (eval), left eigenvectors (ev_l) and right eigenvalues (ev_r) of Liouvillian L
+    eval, ev_l, ev_r = eig(L, left = True, right = True)   
+
+
+    # sort eigenvalues and -vectors        
+    idx = np.real(eval).argsort()[::-1]   
+    ew = eval[idx]
+    evl = ev_l[:,idx]
+    evr = ev_r[:,idx]
+    
+    dim = ew.shape[0]
+
+    # empty array for time evolution
+    spec_sum = np.zeros((dim,t.shape[-1])) + 0j
+
+    # calculate stationary state (based on eigenvectors for eigenvalue = 0)
+    rho_ss = 1/np.dot(np.conjugate(evl[:,0]),evr[:,0]) * np.dot(np.conjugate(evl[:,0]), initial) * evr[:,0] 
+
+    # collect all decaying modes
+    for i in range((dim-1)):
+        # sum all contributions except for steady state eigenvalues = 0
+        spec_sum += 1/np.dot(np.conjugate(evl[:,i+1]),evr[:,i+1]) * np.dot(np.conjugate(evl[:,i+1]), initial) * np.exp(ew[i+1] *  t[None,:]) * evr[:,i+1,None] 
+        
+    
+    spec_sum = spec_sum + rho_ss[:,None]
+  
+    return spec_sum, rho_ss
+    
+
+
 
 
